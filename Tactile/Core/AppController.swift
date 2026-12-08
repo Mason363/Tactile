@@ -164,6 +164,9 @@ final class AppController: ObservableObject {
                 self?.updateMusic()
             }
             .store(in: &cancellables)
+        // A trackpad reconnecting gets a new actuator; the music still
+        // holds the old one.
+        ActuatorHapticEngine.shared?.onActuatorsChanged = { [weak self] in self?.updateMusic() }
         // Back from System Settings, the audio permission may have changed.
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .receive(on: DispatchQueue.main)

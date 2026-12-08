@@ -69,7 +69,9 @@ final class TrackpadTouchTracker {
     }
 
     /// Asks `ActuatorHapticEngine` to scan again; it answers with `watch(_:)`.
-    var rescan: (() -> Void)?
+    /// `reopen` is true after a wake or an attach, when a trackpad may have
+    /// reconnected and left its actuator dead.
+    var rescan: ((_ reopen: Bool) -> Void)?
 
     private var wakeObserver: NSObjectProtocol?
     private var attachPort: IONotificationPortRef?
@@ -112,7 +114,7 @@ final class TrackpadTouchTracker {
             armedAt = CACurrentMediaTime()
             devices.forEach(begin)
             // The last scan may predate a sleep; a new one makes them fresh.
-            rescan?()
+            rescan?(false)
         } else {
             armedAt = .infinity
             fresh = false
@@ -201,8 +203,8 @@ final class TrackpadTouchTracker {
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.rescan?()
-                if self.running, self.armedAt == .infinity { self.armedAt = CACurrentMediaTime() }
+                self.rescan?(true)
+                if self.running,self.armedAt == .infinity { self.armedAt = CACurrentMediaTime() }
             }
         }
         pendingRescan = work
