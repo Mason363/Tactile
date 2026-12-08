@@ -71,7 +71,8 @@ final class ActuatorHapticEngine: FeedbackEngine {
     private let createActuation: CreateActuationFunc?
 
     /// Watches for fingers on the haptic trackpads, so feedback can stand
-    /// down while an external mouse is doing the pointing. Idle until asked.
+    /// down while an external mouse is doing the pointing. It listens for
+    /// touches only when asked, but always re-scans on wake and attach.
     let touches = TrackpadTouchTracker()
 
     private init?() {
@@ -107,6 +108,9 @@ final class ActuatorHapticEngine: FeedbackEngine {
             }
         }
         if devices.isEmpty { return nil }
+        // Not before this point: a failed init frees the tracker, and the
+        // attach notification would be left holding a dangling pointer.
+        touches?.observeDeviceChanges()
     }
 
     // MARK: - Devices

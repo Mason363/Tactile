@@ -18,11 +18,14 @@ import QuartzCore
 ///
 /// Devices are handed over by `ActuatorHapticEngine`, which already knows
 /// which multitouch devices have an actuator, so a Magic Mouse's touch
-/// surface is never watched. Nothing is started until `setRunning(true)`.
+/// surface is never watched. No contact frames are listened for until
+/// `setRunning(true)`.
 ///
 /// Device objects stop reporting after the Mac sleeps or a trackpad
 /// reconnects, so the tracker asks for a fresh scan when it starts, on wake,
-/// and whenever a multitouch device attaches.
+/// and whenever a multitouch device attaches. Wake and attach are watched
+/// whether or not it is running: the same scan is how the engine learns of
+/// a trackpad connected after launch.
 @MainActor
 final class TrackpadTouchTracker {
     /// How long after the last contact frame the trackpad still counts as
@@ -110,12 +113,10 @@ final class TrackpadTouchTracker {
             devices.forEach(begin)
             // The last scan may predate a sleep; a new one makes them fresh.
             rescan?()
-            observeDeviceChanges()
         } else {
             armedAt = .infinity
             fresh = false
             devices.forEach(end)
-            stopObservingDeviceChanges()
         }
     }
 
@@ -151,7 +152,10 @@ final class TrackpadTouchTracker {
 
     // MARK: - Wake and attach
 
-    private func observeDeviceChanges() {
+    /// Starts watching for wake and attach, for good. Call it once, and
+    /// only on a tracker that lives as long as the process: the attach
+    /// notification holds it unretained and is never removed.
+    func observeDeviceChanges() {
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -191,27 +195,14 @@ final class TrackpadTouchTracker {
         attachIterator = iterator
     }
 
-    private func stopObservingDeviceChanges() {
-        if let wakeObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver)
-        }
-        wakeObserver = nil
-        if attachIterator != 0 { IOObjectRelease(attachIterator) }
-        attachIterator = 0
-        if let attachPort { IONotificationPortDestroy(attachPort) }
-        attachPort = nil
-        pendingRescan?.cancel()
-        pendingRescan = nil
-    }
-
     /// One scan per burst of notifications, after the devices settle.
     private func scheduleRescan() {
         pendingRescan?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
-                guard let self, self.running else { return }
+                guard let self else { return }
                 self.rescan?()
-                if self.armedAt == .infinity { self.armedAt = CACurrentMediaTime() }
+                if self.running, self.armedAt == .infinity { self.armedAt = CACurrentMediaTime() }
             }
         }
         pendingRescan = work
