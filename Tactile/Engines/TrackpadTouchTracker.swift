@@ -204,7 +204,7 @@ final class TrackpadTouchTracker {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.rescan?(true)
-                if self.running,self.armedAt == .infinity { self.armedAt = CACurrentMediaTime() }
+                if self.running, self.armedAt == .infinity { self.armedAt = CACurrentMediaTime() }
             }
         }
         pendingRescan = work
