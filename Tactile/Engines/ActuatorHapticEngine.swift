@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import os
 
 /// Enhanced haptics: drives the trackpad actuator directly through the
 /// private MultitouchSupport framework (the approach HapticPad and HapticKey
@@ -46,15 +47,27 @@ final class ActuatorHapticEngine: FeedbackEngine {
 
     /// One opened actuator per haptic trackpad. Actuators are never closed
     /// while the app runs - the buzz thread may still hold one - so a
-    /// device that disconnects is only marked absent.
+    /// device that disconnects is only marked absent. Its actuator is dead
+    /// once it reconnects, though the device ID is the same, so an external
+    /// device gets a new one after every wake and attach.
+    ///
+    /// LIMITATION: a replaced actuator is leaked, for the same reason none
+    /// is closed: one per external device per wake or attach, without
+    /// bound. Reclaiming them takes knowing no thread still holds one.
     private struct Device {
         let id: UInt64
         let isBuiltIn: Bool
-        let actuator: UnsafeMutableRawPointer
+        var actuator: UnsafeMutableRawPointer
         var present: Bool
     }
 
     private var devices: [Device] = []
+
+    /// Called after a scan that follows a wake or an attach. Actuators may
+    /// have been replaced or added, so a held `Pulser` is out of date.
+    var onActuatorsChanged: (@MainActor () -> Void)?
+
+    private let log = Logger(subsystem: "com.masonchen.Tactile", category: "actuator")
 
     /// Which trackpads feel the ticks. A choice whose device isn't
     /// connected degrades to every present device, never to silence.
@@ -71,7 +84,8 @@ final class ActuatorHapticEngine: FeedbackEngine {
     private let createActuation: CreateActuationFunc?
 
     /// Watches for fingers on the haptic trackpads, so feedback can stand
-    /// down while an external mouse is doing the pointing. Idle until asked.
+    /// down while an external mouse is doing the pointing. It listens for
+    /// touches only when asked, but always re-scans on wake and attach.
     let touches = TrackpadTouchTracker()
 
     private init?() {
@@ -97,25 +111,39 @@ final class ActuatorHapticEngine: FeedbackEngine {
         playActuation = dlsym(handle, "MTActuationActuate").map { unsafeBitCast($0, to: PlayActuationFunc.self) }
         createActuation = dlsym(handle, "MTActuationCreateFromDictionary").map { unsafeBitCast($0, to: CreateActuationFunc.self) }
 
-        touches?.rescan = { [weak self] in self?.refreshDevices() }
+        touches?.rescan = { [weak self] reopen in self?.refreshDevices(reopen: reopen) }
         refreshDevices()
-        if devices.isEmpty, let actuator = create(Self.legacyDeviceID) {
-            if openActuator(actuator) == 0 {
-                devices.append(Device(id: Self.legacyDeviceID, isBuiltIn: true, actuator: actuator, present: true))
-            } else {
-                Unmanaged<AnyObject>.fromOpaque(actuator).release()
-            }
+        if devices.isEmpty, let actuator = openedActuator(for: Self.legacyDeviceID) {
+            devices.append(Device(id: Self.legacyDeviceID, isBuiltIn: true, actuator: actuator, present: true))
         }
         if devices.isEmpty { return nil }
+        // Not before this point: a failed init frees the tracker, and the
+        // attach notification would be left holding a dangling pointer.
+        touches?.observeDeviceChanges()
     }
 
     // MARK: - Devices
+
+    /// A newly opened actuator for the device, or nil when it has none to
+    /// open: mice and other multitouch hardware without a haptic motor.
+    private func openedActuator(for id: UInt64) -> UnsafeMutableRawPointer? {
+        guard let actuator = create(id) else { return nil }
+        guard openActuator(actuator) == 0 else {
+            Unmanaged<AnyObject>.fromOpaque(actuator).release()
+            return nil
+        }
+        return actuator
+    }
 
     /// Re-scans connected trackpads: newly connected ones get an actuator
     /// opened, missing ones are marked absent. Existing actuators are left
     /// open so an in-flight buzz can never touch a freed handle; actuating
     /// an absent device is a harmless error return.
-    func refreshDevices() {
+    ///
+    /// With `reopen`, every external trackpad present also gets a new
+    /// actuator in place of its old one. The built-in trackpad never
+    /// disconnects, so reopening it would only leak a live actuator.
+    func refreshDevices(reopen: Bool = false) {
         guard let listDevices, let getDeviceID,
               let scanned = listDevices()?.takeRetainedValue() as? [AnyObject]
         else { return }
@@ -135,22 +163,32 @@ final class ActuatorHapticEngine: FeedbackEngine {
             devices[index].present = foundIDs.contains(devices[index].id)
         }
 
-        // Only devices whose actuator opens count: mice and other
-        // multitouch hardware without a haptic motor fail here.
+        if reopen {
+            for index in devices.indices where devices[index].present && !devices[index].isBuiltIn {
+                let id = devices[index].id
+                if let actuator = openedActuator(for: id) {
+                    devices[index].actuator = actuator
+                    log.debug("Reopened the actuator of trackpad \(id, format: .hex, privacy: .public)")
+                } else {
+                    // The old one stays: dead, but safe to actuate.
+                    log.error("Could not reopen the actuator of trackpad \(id, format: .hex, privacy: .public)")
+                }
+            }
+        }
+
+        // Only devices whose actuator opens count.
         let known = Set(devices.map(\.id))
         for candidate in found where !known.contains(candidate.id) {
-            guard let actuator = create(candidate.id) else { continue }
-            if openActuator(actuator) == 0 {
-                devices.append(Device(id: candidate.id, isBuiltIn: candidate.isBuiltIn, actuator: actuator, present: true))
-            } else {
-                Unmanaged<AnyObject>.fromOpaque(actuator).release()
-            }
+            guard let actuator = openedActuator(for: candidate.id) else { continue }
+            devices.append(Device(id: candidate.id, isBuiltIn: candidate.isBuiltIn, actuator: actuator, present: true))
         }
 
         // The touch tracker gets this scan's objects for every haptic
         // trackpad: older ones stop reporting after sleep or a reconnect.
         let haptic = Set(devices.map(\.id))
         touches?.watch(found.filter { haptic.contains($0.id) }.map(\.device))
+
+        if reopen { onActuatorsChanged?() }
     }
 
     /// True when more than one haptic trackpad is connected right now,
@@ -191,8 +229,12 @@ final class ActuatorHapticEngine: FeedbackEngine {
 
     /// The current target's actuators, able to pulse from any thread: music
     /// haptics play from their own timing thread, where a main-thread hop
-    /// would add jitter. Take a new one when the target changes; actuators
-    /// are never closed, so a snapshot can't outlive its handles.
+    /// would add jitter. Take a new one when the target changes or
+    /// `onActuatorsChanged` fires; actuators are never closed, so a
+    /// snapshot can't outlive its handles.
+    ///
+    /// LIMITATION: a tone already sounding keeps the pulser it started
+    /// with, so a trackpad that reconnects mid-tone joins on the next one.
     nonisolated struct Pulser: @unchecked Sendable {
         fileprivate let actuators: [UnsafeMutableRawPointer]
         fileprivate let actuate: ActuateFunc
