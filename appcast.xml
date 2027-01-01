@@ -22,6 +22,19 @@
         5. Set SUPublicEDKey in Info.plist to the matching public key.
     -->
     <item>
+      <title>Tactile 1.2.1</title>
+      <pubDate>Fri, 01 Jan 2027 20:55:17 +0000</pubDate>
+      <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+      <sparkle:minimumAutoupdateVersion>4</sparkle:minimumAutoupdateVersion>
+      <description><![CDATA[<ul><li><strong>Pause in Low Power Mode.</strong> Turn it on in Settings, under Performance.</li><li><strong>Play haptics from a script.</strong> Any preset or saved haptic, by name.</li><li><strong>Magic Trackpad.</strong> Haptics come back when it reconnects.</li></ul><p>Thanks to kawarimidoll.</p>]]></description>
+      <enclosure url="https://github.com/Mason363/Tactile/releases/download/v1.2.1/Tactile-1.2.1.zip"
+                 sparkle:version="12"
+                 sparkle:shortVersionString="1.2.1"
+                 length="3875330"
+                 sparkle:edSignature="CLQP/T3haN06VVpioPGHRUDCPFNCYffItKKrbt8/x+FgcGBcK5ogkdODV6ZSXLau5uJQlDPK5LQMNgF/RBGiAA=="
+                 type="application/octet-stream" />
+    </item>
+    <item>
       <title>Tactile 1.2.0</title>
       <pubDate>Wed, 25 Nov 2026 04:19:14 +0000</pubDate>
       <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
