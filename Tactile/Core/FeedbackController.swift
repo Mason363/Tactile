@@ -492,11 +492,11 @@ final class FeedbackController {
     }
 
     /// Plays an alert: an app started making sound, a notification
-    /// arrived, the charger connected. Routed like every other feel, never
-    /// rate limited (alerts are rare and each one matters), no click sound,
-    /// and the fire-flash echo shows it too.
-    func alertFire(_ waveform: HapticWaveform) {
-        log.debug("fire reason=alert steps=\(waveform.steps.count, privacy: .public)")
+    /// arrived, the charger connected, a script asked. Routed like every
+    /// other feel, never rate limited (alerts are rare and each one
+    /// matters), no click sound, and the fire-flash echo shows it too.
+    func alertFire(_ waveform: HapticWaveform, reason: String = "alert") {
+        log.debug("fire reason=\(reason, privacy: .public) steps=\(waveform.steps.count, privacy: .public)")
         alertPlayer.play(waveform, on: hapticEngine)
         onFire?()
     }

@@ -169,6 +169,7 @@
 "menu.haptic-feedback" = "触觉反馈";
 "menu.no-haptic-trackpad" = "未检测到触觉设备";
 "menu.pause-15-minutes" = "暂停 15 分钟";
+"menu.paused-low-power" = "低电量模式下已暂停";
 "menu.profiles" = "配置方案";
 "menu.quit-tactile" = "退出 Tactile";
 /* %@ = the localized time at which the pause ends. */
@@ -360,6 +361,8 @@
 
 "settings.performance.dwell-delay" = "停留延迟";
 "settings.performance.dwell-delay.explanation" = "光标必须在元素上停留这么长时间后才触发反馈。可减少干扰并帮助稳定定位。";
+"settings.performance.low-power" = "低电量模式下暂停";
+"settings.performance.low-power.explanation" = "Mac 处于低电量模式时关闭所有功能，包括视觉辅助。退出后自动恢复。";
 "settings.performance.no-lag" = "无延迟模式";
 "settings.performance.no-lag.explanation" = "检查每个鼠标事件，以获得最即时的响应。鼠标移动时会占用更多 CPU。";
 "settings.performance.polling-rate" = "轮询频率";

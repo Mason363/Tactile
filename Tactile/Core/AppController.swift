@@ -32,9 +32,14 @@ final class AppController: ObservableObject {
     private let soundAlerts = SoundAlertCenter()
     private let notifications = NotificationBannerWatcher()
     private let charger = PowerSourceWatcher()
+    private let playCommand = PlayCommandServer()
 
     @Published private(set) var isActive = false
     @Published private(set) var pausedUntil: Date?
+    @Published private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+
+    /// True while Low Power Mode is what keeps Tactile quiet.
+    var isPausedForLowPower: Bool { settings.pauseInLowPowerMode && lowPowerMode }
 
     private var resumeTimer: Timer?
     private var cancellables: Set<AnyCancellable> = []
@@ -146,6 +151,9 @@ final class AppController: ObservableObject {
             guard let self else { return }
             self.feedback.alertFire(self.settings.chargerWaveform)
         }
+        // `Tactile play` from a script.
+        playCommand.onPlay = { [weak self] name in self?.playHaptic(named: name) }
+        playCommand.start()
         // A Coast phone arriving or leaving moves where the music is felt.
         PhoneHapticEngine.shared.$phoneName
             .removeDuplicates()
@@ -196,6 +204,15 @@ final class AppController: ObservableObject {
             .sink { [weak self] _ in self?.refreshPipelineState() }
             .store(in: &cancellables)
 
+        // Posted on a background thread whenever Low Power Mode flips.
+        NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                self?.refreshPipelineState()
+            }
+            .store(in: &cancellables)
+
         NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.didActivateApplicationNotification)
             .receive(on: DispatchQueue.main)
@@ -226,13 +243,24 @@ final class AppController: ObservableObject {
         refreshPipelineState()
     }
 
+    /// Plays a preset or a saved haptic for a script. Returns what went
+    /// wrong, or nil. Terminal output, so English like every other command.
+    private func playHaptic(named name: String) -> String? {
+        guard isActive else { return "Tactile is off or paused." }
+        guard let waveform = PlayCommand.waveform(
+            named: name, saved: settings.customHaptics, localizer: localization.localizer
+        ) else { return "No haptic named \"\(name)\"." }
+        feedback.alertFire(waveform, reason: "command")
+        return nil
+    }
+
     private func settingsDidChange() {
         pushConfig()
         refreshPipelineState()
     }
 
     private func refreshPipelineState() {
-        let shouldRun = settings.isEnabled && permission.isTrusted && pausedUntil == nil
+        let shouldRun = settings.isEnabled && permission.isTrusted && pausedUntil == nil && !isPausedForLowPower
         guard shouldRun != isActive else { return }
         isActive = shouldRun
         if shouldRun {

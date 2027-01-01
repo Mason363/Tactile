@@ -30,7 +30,9 @@ struct MenuBarView: View {
         Toggle(localization.localizer.string("menu.haptic-feedback"), isOn: $settings.isEnabled)
             .disabled(!permission.isTrusted)
 
-        if let until = controller.pausedUntil {
+        if settings.isEnabled, controller.isPausedForLowPower {
+            Text(verbatim: localization.localizer.string("menu.paused-low-power"))
+        } else if let until = controller.pausedUntil {
             Button {
                 controller.resume()
             } label: {

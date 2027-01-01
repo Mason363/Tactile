@@ -490,6 +490,12 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(trackpadOnlyHaptics, forKey: "trackpadOnlyHaptics") }
     }
 
+    /// Stands Tactile down while the Mac is in Low Power Mode. About this
+    /// Mac's battery, so it stays out of profiles and exported snapshots.
+    @Published var pauseInLowPowerMode: Bool {
+        didSet { defaults.set(pauseInLowPowerMode, forKey: "pauseInLowPowerMode") }
+    }
+
     @Published var audioSoundName: String {
         didSet { defaults.set(audioSoundName, forKey: "audioSoundName") }
     }
@@ -739,6 +745,7 @@ final class SettingsStore: ObservableObject {
         useEnhancedHaptics = defaults.object(forKey: "useEnhancedHaptics") as? Bool ?? ActuatorHapticEngine.hasHapticTrackpad
         hapticDevice = defaults.string(forKey: "hapticDevice").flatMap(HapticDeviceTarget.init(rawValue:)) ?? .all
         trackpadOnlyHaptics = defaults.object(forKey: "trackpadOnlyHaptics") as? Bool ?? false
+        pauseInLowPowerMode = defaults.object(forKey: "pauseInLowPowerMode") as? Bool ?? false
         audioSoundName = defaults.string(forKey: "audioSoundName") ?? "Pop"
         audioEnabled = defaults.object(forKey: "audioEnabled") as? Bool ?? false
         audioVolume = defaults.object(forKey: "audioVolume") as? Double ?? 0.5

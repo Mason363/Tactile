@@ -1365,6 +1365,13 @@ struct PerformanceSettingsView: View {
                     caption: localization.localizer.string("settings.performance.dwell-delay.explanation")
                 )
             }
+
+            Section {
+                Toggle(localization.localizer.string("settings.performance.low-power"), isOn: $settings.pauseInLowPowerMode)
+                Text(verbatim: localization.localizer.string("settings.performance.low-power.explanation"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .scrollDisabled(true)

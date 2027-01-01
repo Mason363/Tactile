@@ -160,6 +160,7 @@
 "menu.haptic-feedback" = "Haptic Feedback";
 "menu.no-haptic-trackpad" = "No haptic device detected";
 "menu.pause-15-minutes" = "Pause for 15 Minutes";
+"menu.paused-low-power" = "Paused in Low Power Mode";
 "menu.profiles" = "Profiles";
 "menu.quit-tactile" = "Quit Tactile";
 // Dynamic format; printf signature: %@
@@ -342,6 +343,8 @@
 "settings.pane.visual.title" = "Visual Aids";
 "settings.performance.dwell-delay" = "Dwell delay";
 "settings.performance.dwell-delay.explanation" = "The cursor must rest on an element this long before it taps. Reduces noise and helps steady targeting.";
+"settings.performance.low-power" = "Pause in Low Power Mode";
+"settings.performance.low-power.explanation" = "Turns everything off while the Mac is in Low Power Mode, visual aids included. Comes back on its own.";
 "settings.performance.no-lag" = "No Lag mode";
 "settings.performance.no-lag.explanation" = "Checks on every mouse event for the most instant feel. Uses more CPU while the mouse is moving.";
 "settings.performance.polling-rate" = "Polling rate";

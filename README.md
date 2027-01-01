@@ -86,7 +86,9 @@ Turn these on in Settings → Visual Aids.
 - **Profiles.** Save setups, switch from the menu bar, share them as JSON.
 - **Playground.** Try your settings on sample controls.
 - **Options.** Per-app exclusions, rate limit, dwell delay, No Lag mode, click
-  sound, launch at login, and one-click pause.
+  sound, launch at login, one-click pause, and pause in Low Power Mode.
+- **Scripts.** Play any preset or saved haptic from a terminal:
+  `/Applications/Tactile.app/Contents/MacOS/Tactile play "Double Tap"`
 - **Languages.** English and 简体中文. [Add your own](docs/localization.md).
 
 ## Where you feel it
@@ -151,8 +153,9 @@ Mouse still: 0% CPU. Mouse moving: under a few percent of one core.
   Nothing is stored or sent. Alerts see which apps are playing and that a
   banner appeared, never what it says.
 - **Local links only.** The browser bridge and the Coast link are local
-  sockets on this Mac. Any networking to the phone is Coast's. The mouse gets
-  ticks, and Tactile never reads its movement, buttons, or keys.
+  sockets on this Mac. Scripts can only play a haptic. Any networking to the
+  phone is Coast's. The mouse gets ticks, and Tactile never reads its
+  movement, buttons, or keys.
 - **Auditable.** A few private functions (trackpad motor, finger contact,
   audio permission check, audio helper matching) load at runtime and fall
   back safely. The rest is public API, and all the source is here.
